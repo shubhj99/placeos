@@ -1,0 +1,258 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/@clearplace/postgres"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Institution {
+  id String @id
+  name String
+  day0 DateTime
+  day3 DateTime
+  ledgerHead String @default("")
+  sequence Int @default(0)
+  policy String @default("ONE_STUDENT_ONE_OFFER")
+  users User[]
+  jobs Job[]
+  ledger Ledger[]
+}
+model User {
+  id String @id
+  institutionId String
+  institution Institution @relation(fields:[institutionId], references:[id])
+  role String
+  name String
+  studentId String?
+  passwordHash String?
+  totpKey String?
+  totpLastStep Int?
+  sessions Session[]
+  @@index([institutionId,role])
+}
+model Session {
+  hash String @id
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  jobId String?
+  expiresAt DateTime
+}
+model MagicLink {
+  hash String @id
+  userId String
+  jobId String
+  expiresAt DateTime
+  consumedAt DateTime?
+}
+model Student {
+  id String @id
+  institutionId String
+  name String
+  background String
+  ppoAccepted Boolean @default(false)
+  ppoException Boolean @default(false)
+  dreamUsed Boolean @default(false)
+  placed Boolean @default(false)
+  placementTier Int?
+  claims VerifiedClaim[]
+  applications Application[]
+  readiness Readiness?
+  optOut OptOut?
+  passport Passport?
+  @@index([institutionId])
+}
+model VerifiedClaim {
+  id String @id
+  studentId String
+  student Student @relation(fields:[studentId],references:[id])
+  kind String
+  source String
+  status String @default("DRAFT")
+  evidenceUrl String
+  facts Json
+  decidedAt DateTime?
+  @@index([studentId,status])
+}
+model Readiness {
+  studentId String @id
+  student Student @relation(fields:[studentId],references:[id])
+  caseScore Int
+  quantScore Int
+  proofScore Int
+  mockScore Int
+  mentor String?
+}
+model Cluster {
+  id String @id
+  institutionId String
+  label String
+  closesAt DateTime
+  clearedAt DateTime?
+  result Json?
+  jobs Job[]
+  preferences Preference[]
+  @@index([institutionId])
+}
+model Job {
+  id String @id
+  institutionId String
+  institution Institution @relation(fields:[institutionId], references:[id])
+  recruiterId String
+  clusterId String
+  cluster Cluster @relation(fields:[clusterId], references:[id])
+  title String
+  company String
+  description String
+  benchmarks Json
+  cutoffs Json
+  capacity Int
+  tier Int @default(1)
+  dream Boolean @default(false)
+  windows PanelWindow[]
+  applications Application[]
+  shortlist Shortlist[]
+  compensation Compensation?
+  @@index([institutionId,recruiterId])
+  @@index([clusterId])
+}
+model Application {
+  id String @id
+  jobId String
+  job Job @relation(fields:[jobId],references:[id])
+  studentId String
+  student Student @relation(fields:[studentId],references:[id])
+  state String @default("APPLIED")
+  diagnostic Json?
+  interviewRank Int?
+  compensationSnapshot Json?
+  slot InterviewSlot?
+  @@unique([jobId,studentId])
+  @@index([studentId,state])
+}
+model Recusal {
+  opsId String
+  studentId String
+  @@id([opsId,studentId])
+}
+model Shortlist {
+  jobId String
+  job Job @relation(fields:[jobId], references:[id])
+  version Int
+  entries Json
+  diff Json
+  eventHash String
+  signature String
+  @@id([jobId,version])
+}
+model InterviewSlot {
+  applicationId String @id
+  application Application @relation(fields:[applicationId],references:[id])
+  actorId String
+  panel String
+  room String
+  startsAt DateTime
+  endsAt DateTime
+  @@index([panel,startsAt])
+}
+model Preference {
+  clusterId String
+  cluster Cluster @relation(fields:[clusterId],references:[id])
+  studentId String
+  jobIds Json
+  @@id([clusterId,studentId])
+}
+model Compensation {
+  jobId String @id
+  job Job @relation(fields:[jobId],references:[id])
+  currency String
+  country String
+  locationType String
+  sector String
+  functionRole String
+  city String
+  fixedYearly Int
+  oneTime Int
+  esopGrant Int
+  yearOneVested Int
+  vestingAssumed Boolean
+  variableMax Int
+  yearOneBenefits Int
+  beyondYearOne Int
+}
+model OptOut {
+  studentId String @id
+  student Student @relation(fields:[studentId],references:[id])
+  requestedAt DateTime
+  releasesAt DateTime
+  reason String
+  state String
+}
+model CoercionReport {
+  id String @id
+  institutionId String
+  ciphertext String
+  @@index([institutionId])
+}
+model Passport {
+  studentId String @id
+  student Student @relation(fields:[studentId],references:[id])
+  publicId String @unique
+  snapshot Json
+  signature String
+  issuedAt DateTime
+  shared Boolean @default(false)
+}
+model Ledger {
+  institutionId String
+  institution Institution @relation(fields:[institutionId],references:[id])
+  sequence Int
+  actorId String
+  event String
+  actorRole String
+  severity String @default("NORMAL")
+  objectId String
+  at DateTime
+  payload Json
+  previousHash String
+  hash String
+  signature String
+  @@id([institutionId,sequence])
+}
+
+model PanelWindow {
+  id String @id
+  jobId String
+  job Job @relation(fields:[jobId], references:[id])
+  panel String
+  room String
+  start DateTime
+  end DateTime
+  @@index([jobId])
+}
+model RecruiterCRMRecord {
+  id String @id
+  institutionId String
+  company String
+  year Int
+  cutoffs Json
+  applications Int
+  shortlisted Int
+  offered Int
+  accepted Int
+  joinedAtSixMonths Int
+  alumniChampion String
+  interviewDebrief String
+  @@unique([institutionId,company,year])
+}
+model Referral {
+  id String @id
+  institutionId String
+  passportId String
+  requester String
+  email String
+  state String @default("REQUESTED")
+  requestedAt DateTime @default(now())
+  @@index([institutionId,state])
+}
